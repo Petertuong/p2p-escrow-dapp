@@ -1,0 +1,11 @@
+out/
+cache/
+.env
+
+# Broadcast logs: keep only the Sepolia deployment (public addresses the frontend needs).
+broadcast/*
+!broadcast/Deploy.s.sol/
+broadcast/Deploy.s.sol/*
+!broadcast/Deploy.s.sol/11155111/
+broadcast/Deploy.s.sol/11155111/*
+!broadcast/Deploy.s.sol/11155111/run-latest.json
