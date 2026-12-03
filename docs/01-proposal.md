@@ -1,6 +1,6 @@
 # Project Proposal — P2P Escrow dApp
 
-**Author:** [Your Name] · **Course:** [Course code] · **Duration:** 8 weeks (individual)
+**Author:** Tran Dinh Tuong · **Course:** Current Topics in Computer Science · **Duration:** 8 weeks (individual)
 
 ## 1. Problem Statement
 
