@@ -1,0 +1,26 @@
+% Deal lifecycle state machine
+\begin{tikzpicture}[
+    >=Stealth,
+    st/.style={draw, rounded corners, minimum width=2.2cm, minimum height=0.85cm, font=\small\bfseries},
+    fin/.style={st, double},
+    lbl/.style={font=\scriptsize, align=center},
+]
+  \node[circle, fill, inner sep=2.5pt] (start) at (0,1.6) {};
+  \node[st]                     (cr) at (0,0)    {Created};
+  \node[st]                     (ac) at (5.4,0)  {Accepted};
+  \node[st]                     (de) at (10.8,0)  {Delivered};
+  \node[fin, fill=green!14]     (re) at (16.2,0) {Released};
+  \node[fin, fill=gray!16]      (ca) at (0,-3)   {Cancelled};
+  \node[fin, fill=red!12]       (rf) at (5.4,-3) {Refunded};
+  \node[st,  fill=orange!18]    (di) at (10.8,-3) {Disputed};
+
+  \draw[->] (start) -- node[lbl, left] {createDeal() by buyer\\funds locked} (cr);
+  \draw[->] (cr) -- node[lbl, above] {accept()\\(seller)} (ac);
+  \draw[->] (cr) -- node[lbl, left]  {cancel()\\(buyer)} (ca);
+  \draw[->] (ac) -- node[lbl, above] {markDelivered()\\(seller, before deadline)} (de);
+  \draw[->] (ac) -- node[lbl, right] {claimRefund()\\(buyer, after\\delivery deadline)} (rf);
+  \draw[->] (de) -- node[lbl, above] {confirm() (buyer) or\\claimPayment() (seller,\\after review period)} (re);
+  \draw[->] (de) -- node[lbl, right] {raiseDispute()\\(buyer, during review)} (di);
+  \draw[->] (di) -- node[lbl, below] {2-of-3 vote REFUND\\or dispute timeout} (rf);
+  \draw[->] (di) -| node[lbl, pos=0.25, below] {2-of-3 vote RELEASE} (re);
+\end{tikzpicture}
