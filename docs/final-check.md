@@ -43,7 +43,3 @@ Checked on 2026-12-03 against `Web3.docx` (requirements R1–R14) and our own pr
 - **Wallet UI:** RainbowKit was replaced by a plain wagmi injected connector. It needs no WalletConnect ID, and the brief only asks for MetaMask.
 - **Deal list:** read by id instead of from event logs. This avoids RPC log-range limits and works for the arbiter role too.
 - **Live Sepolia E2E:** done as part of the demo instead of a separate manual pass (the author's decision), backed by the Sepolia-fork test run.
-
-## Left to do
-1. Push to GitHub (R9).
-2. Record the demo video (`docs/demo-video-script.md`).

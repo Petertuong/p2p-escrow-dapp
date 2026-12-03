@@ -44,7 +44,7 @@ See `latex/diagrams/architecture.tex` and the report for the full diagram and th
 |---|---|
 | `contracts/` | Foundry project: `src/` contracts, `test/` (45 tests), `script/` (deploy, smoke test). See [contracts/README.md](contracts/README.md). |
 | `frontend/` | React dApp. See [frontend/README.md](frontend/README.md). |
-| `docs/` | Design docs, final plan, E2E checklist, presentation scripts, screenshots |
+| `docs/` | Design docs, E2E checklist, final requirements check, screenshots |
 | `latex/` | Milestone 1 proposal and slides |
 | `report/` | IEEE technical report |
 
