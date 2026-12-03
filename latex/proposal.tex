@@ -1,0 +1,318 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt, topsep=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlength{\emergencystretch}{3em}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{P2P Escrow dApp}\\[4pt]
+  \large Project Proposal, Use-Case Justification and System Architecture\\
+  \normalsize Weeks 1--2 Deliverable}
+\author{Tran Dinh Tuong \\ Blockchain --- Instructor: To Hoai Viet}
+\date{\today}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+\noindent
+This proposal describes a decentralized peer-to-peer escrow service built on an
+Ethereum-compatible blockchain. A buyer's payment (ETH or an ERC-20 stablecoin) is
+locked in a smart contract and released to the seller when delivery is confirmed.
+Time locks release or refund the funds automatically if one party stops responding,
+and disputes are settled by a 2-of-3 vote among the buyer, the seller and a mutually
+chosen arbiter. We argue that blockchain is \emph{necessary} rather than decorative
+here: the defining requirement of escrow, custody of funds by no trusted party under
+enforceable and auditable rules, is exactly what a smart contract provides and what
+a centralized database cannot.
+\end{abstract}
+
+%======================================================================
+\section{Project Proposal}
+%======================================================================
+
+\subsection{Problem Statement}
+When two strangers trade online, for example a freelancer and a client, or the buyer
+and seller of a second-hand item, whoever moves first takes the risk. If the buyer
+pays first, the seller may never deliver; if the seller delivers first, the buyer may
+never pay. Today this is solved by trusted intermediaries (Escrow.com, PayPal Goods
+\& Services, marketplace escrow). These intermediaries:
+\begin{itemize}
+  \item take custody of the funds and can freeze, delay or reverse them at their discretion;
+  \item charge percentage-based fees;
+  \item are not available in every country or to every user;
+  \item decide disputes through processes the parties cannot inspect or audit.
+\end{itemize}
+
+\subsection{Proposed Solution}
+A smart contract, not a company, holds the funds, and the release rules are public code.
+The contract:
+\begin{enumerate}
+  \item locks the buyer's payment when a deal is created;
+  \item releases it to the seller when the buyer confirms delivery, \emph{or automatically}
+        when the buyer's review period ends without a complaint;
+  \item refunds the buyer automatically if the seller fails to deliver before the deadline;
+  \item settles disputes with a \textbf{2-of-3 vote} among buyer, seller and arbiter.
+        The arbiter can break a tie but can never take the funds.
+\end{enumerate}
+
+\subsection{Actors}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Actor} & \textbf{Capabilities} \\
+\midrule
+Buyer   & Create and fund a deal; cancel before acceptance; confirm delivery; raise a dispute; vote on a resolution; claim a refund after the delivery deadline \\
+Seller  & Accept a deal; mark it delivered; claim payment after the review period; refund the buyer voluntarily; vote on a resolution \\
+Arbiter & Neutral party chosen when the deal is created; can \emph{only} vote while a deal is disputed \\
+Visitor & Read the public status and event history of any deal \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{User Stories}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{ID} & \textbf{As a\ldots} & \textbf{I want to\ldots{} so that\ldots} \\
+\midrule
+US1  & Buyer   & create and fund a deal (seller, arbiter, token, amount, deadlines) in one step, so the seller can see the money is really locked \\
+US2  & Buyer   & cancel and be refunded before the seller accepts, so I am not stuck if the seller never responds \\
+US3  & Seller  & accept a funded deal, committing to deliver under these terms \\
+US4  & Seller  & mark the deal delivered, which starts the buyer's review period \\
+US5  & Buyer   & confirm delivery, so the seller is paid immediately \\
+US6  & Seller  & claim payment once the review period passes with no dispute, so an unresponsive buyer cannot block payment \\
+US7  & Buyer   & claim a refund if the seller misses the delivery deadline, so my money is never locked \\
+US8  & Buyer   & raise a dispute during the review period, so a third party can judge the case \\
+US9  & Any party & vote ``release'' or ``refund'' in a dispute, with 2 of 3 votes deciding \\
+US10 & Any user & withdraw funds credited to me (pull-payment pattern) \\
+US11 & Any user & see my deals, their states and full on-chain history \\
+US12 & Any user & see live transaction status (pending, success, failure) with readable errors \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Scope}
+\textbf{MVP (required by the brief)}
+\begin{itemize}
+  \item A single \code{P2PEscrow} contract managing many deals, supporting ETH and allow-listed ERC-20 tokens.
+  \item The full deal lifecycle with time locks (US1--US10); pull-payment withdrawals,
+        \code{ReentrancyGuard}, custom errors, and an event for every state change.
+  \item Foundry unit and fuzz tests, plus a gas report.
+  \item A React frontend: wallet connection, create-deal form, ``My deals'' dashboard, a deal
+        page whose buttons depend on the user's role, and transaction status notifications.
+  \item Deployment to a local Anvil network and to Sepolia, with the contract verified on Etherscan.
+\end{itemize}
+\textbf{Stretch goals:} an arbiter fee in basis points; split resolutions (e.g.\ 70/30);
+deal terms and evidence on IPFS with only the hash on-chain; a The Graph indexer;
+EIP-2612 \code{permit} for one-transaction ERC-20 deals.
+
+\noindent\textbf{Out of scope:} verifying physical delivery on-chain (the oracle problem,
+handled by the arbiter instead), KYC/AML, fiat on-ramps, mainnet deployment.
+
+\subsection{Technology Stack}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Layer} & \textbf{Choice} & \textbf{Reason} \\
+\midrule
+Smart contracts & Solidity \^{}0.8.24, OpenZeppelin v5 & Built-in overflow checks; audited \code{ReentrancyGuard}, \code{SafeERC20}, \code{Ownable} \\
+Development \& tests & Foundry (forge, anvil, cast) & Fast Solidity-native tests, fuzzing, \code{vm.warp} for time locks, gas snapshots \\
+Networks & Anvil; Sepolia via Alchemy & Instant local blocks; public testnet required by the brief \\
+Frontend & React + Vite + TypeScript & Modern framework required by the brief \\
+Web3 libraries & wagmi v2 + viem, RainbowKit & Typed contract calls; \code{useWaitForTransactionReceipt} for transaction states \\
+Wallet & MetaMask (EIP-1193) & Required by the brief \\
+Test token & \code{MockUSDC} (ERC-20) & Demonstrates stablecoin deals on the testnet \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Timeline}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Week} & \textbf{Deliverables} \\
+\midrule
+1--2 & Proposal, justification analysis, architecture diagrams, draft contract interface \\
+3--4 & \code{P2PEscrow.sol} and \code{MockUSDC.sol}; unit, fuzz and invariant tests ($\geq$ 90\% coverage); gas optimization \\
+5--6 & React UI: wallet connection, create deal, dashboard, deal page, transaction state handling \\
+7    & Sepolia deployment and verification; end-to-end testing with three wallets; bug fixes \\
+8    & README, demo video, final IEEE report ($\leq$ 5 pages) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Success Criteria}
+\begin{itemize}
+  \item Every user story works end-to-end on Sepolia with three separate wallets.
+  \item No path leaves funds permanently locked: every non-final state has a time-based exit.
+  \item No one, including the contract owner, can move escrowed funds outside the rules.
+  \item All tests pass, with at least 90\% line coverage.
+\end{itemize}
+
+%======================================================================
+\section{Use-Case Justification Analysis}
+%======================================================================
+
+\subsection{The Core Question}
+Does a P2P escrow \emph{need} a blockchain, or would a database with a REST API do the same?
+Escrow is fundamentally about \emph{who holds the money while two parties do not trust each
+other}. In a centralized design the answer is ``a company you must trust''. With a smart
+contract it is ``code that nobody, not even its deployer, can override''.
+
+\subsection{Centralized Baseline}
+The traditional design is a browser talking over HTTPS to a REST API (e.g.\ Node/Express),
+backed by a PostgreSQL database of deals, with funds held in the operator's account at a
+payment provider (Stripe/PayPal). Users must trust the operator to (1)~actually hold the
+funds and stay solvent, (2)~apply the release rules honestly, (3)~not freeze or reverse
+payments arbitrarily, and (4)~keep the service online and available in their country.
+
+\subsection{Comparison}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}P{2.4cm}LLP{1.85cm}@{}}
+\toprule
+\textbf{Criterion} & \textbf{Centralized (DB + REST)} & \textbf{Smart-contract escrow} & \textbf{Advantage} \\
+\midrule
+Custody of funds    & Operator holds them; insolvency, fraud and freeze risk & Contract holds them; no key can withdraw outside the rules & Blockchain \\
+Trust in the rules  & Terms of service can change; enforcement is opaque & Public, verified, immutable bytecode & Blockchain \\
+Transparency        & Internal logs that an administrator can edit & Every state change is a permanent public event & Blockchain \\
+Dispute resolution  & Staff decide behind closed doors & Public 2-of-3 vote; arbiter cannot take funds & Blockchain \\
+Access              & Account and KYC required; some regions excluded & Anyone with a wallet & Blockchain \\
+Availability        & Single operator, single point of failure & Runs as long as Ethereum runs & Blockchain \\
+Throughput, latency & Thousands of req/s, milliseconds & $\sim$12\,s blocks, low network throughput & Centralized \\
+Cost per action     & Near zero, plus a percentage fee per deal & Gas for every write (an L2 cuts this) & Centralized \\
+Privacy             & Private to the operator & Amounts and history public (pseudonymous) & Centralized \\
+Fixing bugs         & Patch and redeploy & Immutable; a bug can lock funds & Centralized \\
+User experience     & Email/password, support, chargebacks & Seed phrases, gas, irreversible mistakes & Centralized \\
+Real-world delivery & Courier API integration possible & Cannot observe the physical world (oracle problem) & Neither \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Critical Evaluation}
+\paragraph{Where blockchain is genuinely necessary.}
+The value of escrow comes entirely from a neutral party holding the funds. A centralized
+system can only \emph{promise} neutrality; a smart contract \emph{enforces} it. The time locks
+and the 2-of-3 rule keep holding even if the developer turns malicious, the company
+shuts down, or a payment provider freezes the account. Whoever controls a database
+controls the money in it, so no database design, however well engineered, can reproduce
+this trust-minimized custody.
+
+\paragraph{Where blockchain does not help, and how the design handles it.}
+\begin{enumerate}
+  \item \textbf{Oracle problem.} The contract cannot know whether a parcel arrived. The design
+        relies on buyer confirmation, on time-based defaults that penalize whichever party
+        stops responding, and on a human arbiter with deliberately limited power.
+  \item \textbf{Cost and latency.} Escrow deals are few, high-value and slow (days, not
+        milliseconds). Twelve seconds and a few dollars of gas are acceptable for a deal worth
+        hundreds of dollars. An L2 (Arbitrum, Base) reduces cost without code changes.
+  \item \textbf{Privacy.} Amounts are public. This is acceptable for pseudonymous P2P trade and
+        is noted as a limitation.
+  \item \textbf{Immutability risk.} Handled by a small, non-upgradeable contract with no admin
+        access to funds, extensive unit, fuzz and invariant tests, and a time-based exit
+        from every state.
+\end{enumerate}
+
+\paragraph{Conclusion.} For this use case blockchain is \emph{justified, not decorative}.
+The trade-offs in cost, privacy and usability are real, but acceptable for medium- to
+high-value P2P trades. Components that do not need decentralization (frontend hosting,
+deal descriptions, search) deliberately stay off-chain.
+
+%======================================================================
+\section{System Architecture}
+%======================================================================
+
+\subsection{Component Overview}
+Figure~\ref{fig:arch} shows how the four components named in the brief interact: the
+frontend, the Web3 provider, the Ethereum JSON-RPC node and the deployed smart contracts.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{diagrams/architecture.tex}}
+\caption{System architecture of the P2P Escrow dApp.}
+\label{fig:arch}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Reads} (deal data, balances, event history) go from viem straight to the RPC
+        node with \code{eth\_call} and \code{eth\_getLogs}. They need no wallet and cost no gas.
+  \item \textbf{Writes} (create, accept, deliver, confirm, dispute, vote, withdraw) are built by
+        wagmi and passed to MetaMask, which asks the user to sign and then broadcasts the
+        signed transaction through the RPC node.
+  \item \textbf{Transaction states:} a submitted transaction is \emph{pending} once
+        \code{useWriteContract} returns its hash; the hook
+        \code{useWaitForTransactionReceipt} then resolves to \emph{success} or \emph{failure}. Before
+        sending, \code{simulateContract} decodes custom errors, so most failures are caught
+        before the user pays gas.
+  \item \textbf{Live updates:} \code{watchContractEvent} refreshes the dashboard whenever a
+        relevant event is emitted.
+\end{itemize}
+
+\subsection{Deal Lifecycle}
+Each deal follows the state machine in Figure~\ref{fig:sm}. Every non-final state has an exit
+that can be triggered once a deadline passes, so funds can never be locked permanently. In
+addition, the seller may voluntarily refund the buyer from \emph{Accepted}, \emph{Delivered}
+or \emph{Disputed}. If a dispute times out without two matching votes, the buyer is refunded.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{diagrams/statemachine.tex}}
+\caption{Deal state machine. Double borders mark final states.}
+\label{fig:sm}
+\end{figure}
+
+\subsection{Contract Design Overview}
+\begin{itemize}
+  \item \textbf{One contract, many deals}, stored in \code{mapping(uint256 => Deal)}. This is
+        cheaper than deploying a contract per deal and easier to index. The \code{Deal} struct
+        is packed into six storage slots.
+  \item \textbf{Pull over push:} settlements credit an internal balance; tokens move only in
+        \code{withdraw()}, which follows Checks-Effects-Interactions and is \code{nonReentrant}.
+  \item \textbf{No admin access to funds:} the owner can only manage the token allow-list.
+        There is no upgradeability, no pause that traps funds, and no rescue function.
+  \item \textbf{Events} for every transition (\code{DealCreated}, \code{DealAccepted},
+        \code{DeliveryMarked}, \code{DisputeRaised}, \code{ResolutionVoted}, \code{DealReleased},
+        \code{DealRefunded}, \code{Withdrawn}) power the frontend history.
+\end{itemize}
+
+\subsection{Security Considerations (Preview)}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Threat} & \textbf{Mitigation} \\
+\midrule
+Reentrancy                 & Pull payments, CEI ordering, OpenZeppelin \code{ReentrancyGuard} \\
+Integer overflow/underflow & Checked arithmetic in Solidity $\geq$ 0.8 \\
+Access-control flaws       & Per-deal role modifiers; owner has no access to funds; tests for every unauthorized caller \\
+Funds locked forever       & Time-based exits: \code{claimRefund}, \code{claimPayment}, \code{resolveTimeout} \\
+Malicious ERC-20 tokens    & Token allow-list, \code{SafeERC20}, balance check that rejects fee-on-transfer tokens \\
+Arbiter collusion          & Arbiter chosen jointly, can only vote, and must differ from buyer and seller \\
+Unbounded loops / DoS      & No per-user on-chain arrays; frontend lists deals from indexed events \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+dist/
+contracts/out/
+contracts/cache/
+
+# Secrets (RPC keys, Etherscan key): never commit
+.env
+.env.local
+*.local
+
+# LaTeX build files (PDFs are kept)
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# Course brief (not ours to publish)
+Web3.docx
+
+# Editor / OS
+.vscode/*
+.idea/
+.DS_Store

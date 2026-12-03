@@ -1,0 +1,266 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{metropolis}
+\metroset{progressbar=frametitle, numbering=fraction}
+
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\good}{\textcolor{green!50!black}{\textbf{Blockchain}}}
+\newcommand{\bad}{\textcolor{red!70!black}{\textbf{Centralized}}}
+
+\title{P2P Escrow dApp}
+\subtitle{Proposal, Justification \& Architecture --- Weeks 1--2}
+\author{Tran Dinh Tuong}
+\institute{Blockchain --- Instructor: To Hoai Viet}
+\date{\today}
+
+% Talking points are in the comments above each frame. Target: ~8 minutes total.
+
+\begin{document}
+
+\maketitle
+
+%----------------------------------------------------------------------
+% ~45s. Start with the scenario: who pays first?
+\begin{frame}{The Problem: Who Moves First?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Two strangers trade online (a freelancer and a client, or a second-hand sale):
+      \begin{itemize}
+        \item Buyer pays first $\rightarrow$ the seller may never deliver
+        \item Seller delivers first $\rightarrow$ the buyer may never pay
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \alert{Today: trusted intermediaries} (Escrow.com, PayPal, marketplaces)
+      \begin{itemize}
+        \item hold custody, and can freeze or reverse funds
+        \item charge percentage fees
+        \item are not available everywhere
+        \item resolve disputes behind closed doors
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~45s. The one-sentence pitch is the first line.
+\begin{frame}{Proposed Solution}
+  \begin{center}
+    \large A \alert{smart contract}, not a company, holds the money.\\
+    The release rules are public code.
+  \end{center}
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item Buyer \textbf{locks the payment} (ETH or an ERC-20 stablecoin) when creating a deal
+    \item Seller is paid when the buyer \textbf{confirms delivery}, or \textbf{automatically} after the review period
+    \item Buyer is \textbf{refunded automatically} if the seller misses the delivery deadline
+    \item Disputes are settled by a \textbf{2-of-3 vote}: buyer, seller, arbiter.\\
+          The arbiter can break a tie but \alert{can never take the funds}
+  \end{enumerate}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~30s. Point at the arbiter row: limited power is a key design choice.
+\begin{frame}{Actors}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lL@{}}
+    \toprule
+    \textbf{Actor} & \textbf{What they can do} \\
+    \midrule
+    Buyer   & Create and fund a deal, cancel before acceptance, confirm delivery, raise a dispute, vote, claim a refund after the deadline \\
+    Seller  & Accept, mark delivered, claim payment after the review period, refund voluntarily, vote \\
+    Arbiter & Chosen when the deal is created; can \alert{only vote}, and only while a deal is disputed \\
+    Visitor & Read the public state and history of any deal \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.8em}
+
+  \textbf{12 user stories} cover the full lifecycle, withdrawals, the deal dashboard and live transaction status.
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~60s. Walk the happy path left to right, then the two "silent party" exits.
+\begin{frame}{How a Deal Works}
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrams/statemachine.tex}}
+  \vspace{0.6em}
+
+  \small Every non-final state has a \alert{deadline-based exit}, so funds can never be locked forever.
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~30s.
+\begin{frame}{Scope}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \textbf{MVP}
+      \begin{itemize}\small
+        \item \code{P2PEscrow} contract: ETH + allow-listed ERC-20
+        \item Full lifecycle with time locks and 2-of-3 disputes
+        \item Foundry unit, fuzz and invariant tests; gas report
+        \item React UI: create deal, dashboard, role-based actions, transaction status
+        \item Deployed on Anvil and Sepolia, verified on Etherscan
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{Stretch goals}
+      \begin{itemize}\small
+        \item Arbiter fee, split resolutions
+        \item Terms and evidence on IPFS
+        \item The Graph indexer, EIP-2612 permit
+      \end{itemize}
+      \textbf{Out of scope}
+      \begin{itemize}\small
+        \item On-chain proof of physical delivery
+        \item KYC, fiat on-ramps, mainnet
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Why Blockchain?}
+
+%----------------------------------------------------------------------
+% ~30s. Frame the question before the table.
+\begin{frame}{The Core Question}
+  \begin{center}
+    \large Escrow = \alert{who holds the money} while two parties don't trust each other?
+  \end{center}
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Centralized (DB + REST API)}\\[2pt]
+      \small Browser $\rightarrow$ API $\rightarrow$ PostgreSQL; funds sit in the operator's payment account.\\[4pt]
+      You must trust the operator to hold the funds, follow the rules, not freeze accounts, and stay online.
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Smart contract}\\[2pt]
+      \small Funds sit in contract code that \emph{nobody}, not even the deployer, can override.\\[4pt]
+      The rules are enforced, not promised.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~60s. Say it's a fair comparison: blockchain loses on half the rows.
+\begin{frame}{Trade-offs: Centralized vs.\ Smart Contract}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}lLLl@{}}
+    \toprule
+    \textbf{Criterion} & \textbf{Centralized} & \textbf{Smart contract} & \textbf{Wins} \\
+    \midrule
+    Custody of funds   & Operator (freeze, fraud risk)   & Contract; no key can bypass the rules & \good \\
+    Trust in rules     & Terms of service can change     & Public, immutable code                 & \good \\
+    Transparency       & Editable internal logs          & Permanent public events                & \good \\
+    Disputes           & Opaque staff decision           & Public 2-of-3 vote                     & \good \\
+    Access             & KYC, region limits              & Anyone with a wallet                   & \good \\
+    Speed / throughput & Milliseconds                    & $\sim$12\,s blocks                     & \bad \\
+    Cost               & Near zero per request           & Gas per write (an L2 helps)            & \bad \\
+    Privacy            & Private                         & Public amounts                         & \bad \\
+    Fixing bugs        & Patch anytime                   & Immutable                              & \bad \\
+    Real-world delivery & Courier APIs                   & Oracle problem                         & Neither \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~45s. This is the key argument of the talk.
+\begin{frame}{Verdict: Justified, Not Decorative}
+  \begin{alertblock}{Why it is necessary}
+    Escrow's whole value is \emph{neutral custody}. A database can only promise it;
+    a smart contract enforces it, even if the developer turns malicious or the company disappears.
+  \end{alertblock}
+  \vspace{0.3em}
+  \textbf{How the design handles the weak points}
+  \begin{itemize}\small
+    \item \textbf{Oracle problem} $\rightarrow$ buyer confirmation, time-based defaults, an arbiter with limited power
+    \item \textbf{Cost and latency} $\rightarrow$ deals are few, high-value and slow (days); an L2 cuts gas further
+    \item \textbf{Privacy} $\rightarrow$ acceptable for pseudonymous P2P trade; noted as a limitation
+    \item \textbf{Immutability} $\rightarrow$ small, non-upgradeable contract, heavy testing, an exit from every state
+  \end{itemize}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{System Architecture}
+
+%----------------------------------------------------------------------
+% ~60s. Trace one write (1 then 2) and one read (blue).
+\begin{frame}{Architecture}
+  \centering
+  \resizebox{0.92\textwidth}{!}{\input{diagrams/architecture.tex}}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~30s.
+\begin{frame}{Data Flow \& Tech Stack}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Reads} --- viem $\rightarrow$ RPC (\code{eth\_call}, \code{eth\_getLogs}); no wallet, no gas\\[4pt]
+      \textbf{Writes} --- wagmi $\rightarrow$ MetaMask signs $\rightarrow$ RPC broadcasts\\[4pt]
+      \textbf{Transaction states} --- pending (hash) $\rightarrow$ success / failure (receipt); errors decoded by simulating first\\[4pt]
+      \textbf{Live updates} --- \code{watchContractEvent}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{tabularx}{\linewidth}{@{}lL@{}}
+        \toprule
+        Contracts & Solidity 0.8.24, OpenZeppelin \\
+        Tooling   & Foundry, Anvil \\
+        Frontend  & React, Vite, TypeScript \\
+        Web3      & wagmi, viem, RainbowKit \\
+        Wallet    & MetaMask \\
+        Testnet   & Sepolia (Alchemy RPC) \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~45s. Preview only; full detail goes in the final report.
+\begin{frame}{Security by Design (Preview)}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lL@{}}
+    \toprule
+    \textbf{Threat} & \textbf{Mitigation} \\
+    \midrule
+    Reentrancy            & Pull payments, Checks-Effects-Interactions, \code{ReentrancyGuard} \\
+    Overflow / underflow  & Checked arithmetic in Solidity $\geq$ 0.8 \\
+    Access control        & Per-deal role modifiers; owner has \alert{no access to funds} \\
+    Funds locked forever  & Deadline exits: \code{claimRefund}, \code{claimPayment}, \code{resolveTimeout} \\
+    Malicious ERC-20      & Token allow-list, \code{SafeERC20}, fee-on-transfer check \\
+    Arbiter collusion     & Chosen jointly, can only vote, must differ from buyer and seller \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+%----------------------------------------------------------------------
+% ~20s.
+\begin{frame}{Timeline}
+  \begin{tabularx}{\textwidth}{@{}lL@{}}
+    \toprule
+    \textbf{Week} & \textbf{Deliverable} \\
+    \midrule
+    1--2 & \textbf{Proposal, justification, architecture (today)} \\
+    3--4 & Solidity contracts, Foundry tests ($\geq$ 90\% coverage), gas optimization \\
+    5--6 & React frontend, wallet connection, contract integration \\
+    7    & Sepolia deployment, end-to-end tests, bug fixes \\
+    8    & Source code, README, final IEEE report \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[standout]
+  Questions?
+\end{frame}
+
+\end{document}

@@ -1,0 +1,28 @@
+% System architecture: frontend <-> Web3 provider <-> JSON-RPC node <-> contracts
+\begin{tikzpicture}[
+    >=Stealth,
+    box/.style={draw, rounded corners, align=center, minimum height=1.35cm,
+                text width=3.3cm, font=\small},
+    lbl/.style={font=\scriptsize, align=center},
+]
+  \node[box, fill=blue!8]    (fe)  at (0,0)    {\textbf{React SPA}\\Vite + TypeScript\\wagmi / viem, RainbowKit};
+  \node[box, fill=orange!14] (mm)  at (5.5,2.3) {\textbf{MetaMask}\\EIP-1193 provider\\holds key, signs tx};
+  \node[box, fill=gray!14]   (rpc) at (11,0)   {\textbf{JSON-RPC node}\\Anvil (local)\\Alchemy (Sepolia)};
+  \node[box, fill=green!12]  (esc) at (11,-3.3) {\textbf{P2PEscrow.sol}\\deals, state machine\\balances, events};
+  \node[box, fill=green!12]  (tok) at (4.5,-3.3) {\textbf{MockUSDC.sol}\\ERC-20 test token};
+
+  \node[draw, dashed, rounded corners, inner sep=8pt, fit=(esc)(tok),
+        label={[font=\scriptsize\itshape]below:Ethereum network (local Anvil / Sepolia testnet)}] {};
+
+  % Write path
+  \draw[->, thick] (fe.north) |- node[lbl, pos=0.75, above] {\textbf{(1) write}: request signature} (mm.west);
+  \draw[->, thick] (mm.east) -| node[lbl, pos=0.25, above] {\textbf{(2)} eth\_sendRawTransaction} (rpc.north);
+
+  % Read path
+  \draw[->, thick, blue!70!black] ([yshift=3pt]fe.east) -- node[lbl, above] {\textbf{read}: eth\_call, eth\_getLogs} ([yshift=3pt]rpc.west);
+  \draw[->, thick, dashed, blue!70!black] ([yshift=-5pt]rpc.west) -- node[lbl, below] {receipts (pending $\rightarrow$ success / failure), events} ([yshift=-5pt]fe.east);
+
+  % On-chain
+  \draw[<->, thick] (rpc.south) -- node[lbl, right] {execute tx /\\read state} (esc.north);
+  \draw[->, thick] (esc.west) -- node[lbl, above] {safeTransfer(From)} (tok.east);
+\end{tikzpicture}
