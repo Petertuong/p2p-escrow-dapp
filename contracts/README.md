@@ -1,4 +1,4 @@
-# P2P Escrow — Smart Contracts (Weeks 3–4)
+# P2P Escrow: Smart Contracts
 
 Solidity contracts for the P2P Escrow dApp, built with [Foundry](https://getfoundry.sh).
 
@@ -9,6 +9,7 @@ Solidity contracts for the P2P Escrow dApp, built with [Foundry](https://getfoun
 | `test/P2PEscrow.t.sol` | 45 tests: unit tests, deadline tests, 2 fuzz tests, a reentrancy attack |
 | `test/mocks/` | Helper contracts for tests (a fee-on-transfer token, a reentrant attacker) |
 | `script/Deploy.s.sol` | Deploys both contracts and allows MockUSDC |
+| `script/Smoke.s.sol` | Live smoke test on Anvil: one happy path (ETH) and one dispute path (mUSDC) |
 
 ## Commands
 
@@ -46,8 +47,8 @@ values share a slot with an address (5 slots instead of 11). Median gas per call
 | `raiseDispute` | 54,777 | 35,783 | 35% |
 | `confirm` | 59,823 | 57,818 | 3% |
 
-Other choices that save gas: custom errors instead of revert strings, and listing
-deals from events instead of on-chain arrays.
+Other choices that save gas: custom errors instead of revert strings, and no on-chain
+per-user deal arrays (the frontend reads deals by id; history comes from events).
 
 ## Security measures
 
