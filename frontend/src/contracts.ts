@@ -1145,4 +1145,5 @@ export type Deployment = { escrow: Address; usdc: Address; deployBlock: bigint }
 
 export const deployments: Record<number, Deployment> = {
   31337: { escrow: "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512", usdc: "0x5fbdb2315678afecb367f032d93f642f64180aa3", deployBlock: 2n },
+  11155111: { escrow: "0x46e94f8e391291a0a9131d1b9b16c7ba96a67929", usdc: "0x37cf02eeeb06bdbfa5691a9fe05415ea9009c81e", deployBlock: 12262955n },
 };
