@@ -87,8 +87,12 @@ cd ../frontend && npm run sync                 # picks up the Sepolia addresses
 ### Deployed addresses (Sepolia)
 | Contract | Address |
 |---|---|
-| P2PEscrow | _TBD after deployment_ |
-| MockUSDC | _TBD after deployment_ |
+| P2PEscrow | [`0x46E94f8E391291A0A9131D1B9B16c7bA96a67929`](https://sepolia.etherscan.io/address/0x46E94f8E391291A0A9131D1B9B16c7bA96a67929#code) |
+| MockUSDC | [`0x37Cf02eeEB06BdbFA5691a9FE05415ea9009c81E`](https://sepolia.etherscan.io/address/0x37Cf02eeEB06BdbFA5691a9FE05415ea9009c81E#code) |
+
+Both contracts are verified on Etherscan and Sourcify (exact match). Deployment gas: 16.42 M on Sepolia vs 2.41 M on Anvil, because Sepolia's Glamsterdam upgrade (EIP-8037) makes state creation more expensive.
+
+> Run the frontend against Sepolia: switch MetaMask to Sepolia, using accounts that hold Sepolia ETH. **Never use the public Anvil test accounts on Sepolia**: bots have attached EIP-7702 "sweepers" to them that steal any ETH sent there.
 
 ## Tests and results
 ```bash
@@ -96,6 +100,9 @@ cd contracts && forge test                    # 45 unit, fuzz, deadline and atta
 cd contracts && forge script script/Smoke.s.sol --rpc-url http://127.0.0.1:8545 --broadcast   # live smoke test
 cd frontend && npm test                       # frontend unit tests
 cd frontend && npm run test:anvil             # frontend logic against live Anvil (10 scenarios)
+# same tests against a fork of Sepolia (the deployed contracts):
+anvil --fork-url $SEPOLIA_RPC_URL --chain-id 31337 --port 8546
+cd frontend && RPC_URL=http://127.0.0.1:8546 DEPLOYMENT=11155111 npx vitest run test/ --testTimeout 120000
 ```
 - **Coverage of `P2PEscrow.sol`:** 100% of lines, 100% of functions, 96.9% of branches.
 - **Gas:** storage packing (5 slots instead of 11) cuts `accept` by 40% and `createDeal` by 21%. See [contracts/README.md](contracts/README.md#results).

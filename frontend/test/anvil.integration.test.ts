@@ -18,18 +18,24 @@ import { errorMessage, tokenErrors } from "../src/lib/errors";
 import { actionsFor } from "../src/lib/actions";
 import { Resolution, State } from "../src/lib/format";
 
-const RPC = "http://127.0.0.1:8545";
-const [, buyer, seller, arbiter, stranger] = [
-  "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
-  "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-  "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
-  "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
-] as const satisfies readonly Address[];
+// RPC_URL / DEPLOYMENT let the same tests run against a fork of Sepolia, which tests the
+// real deployed contracts:  anvil --fork-url $SEPOLIA_RPC_URL --chain-id 31337 --port 8546
+//                           RPC_URL=http://127.0.0.1:8546 DEPLOYMENT=11155111 npm run test:anvil
+const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8545";
+const FORK = !!process.env.DEPLOYMENT;
+// Anvil's default accounts. On a Sepolia fork we use fresh addresses instead: the public
+// Anvil accounts have an EIP-7702 "sweeper" installed on Sepolia that steals incoming ETH.
+const [buyer, seller, arbiter, stranger] = (
+  FORK
+    ? ["0xb0b0000000000000000000000000000000000001", "0xb0b0000000000000000000000000000000000002",
+       "0xb0b0000000000000000000000000000000000003", "0xb0b0000000000000000000000000000000000004"]
+    : ["0x70997970C51812dc3A010C7d01b50e0d17dc79C8", "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+       "0x90F79bf6EB2c4f870365E785982E1f101E93b906", "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"]
+) as [Address, Address, Address, Address];
 
 const pub = createPublicClient({ chain: foundry, transport: http(RPC) });
 const wallet = createWalletClient({ chain: foundry, transport: http(RPC) });
-const dep = deployments[foundry.id];
+const dep = deployments[Number(process.env.DEPLOYMENT ?? foundry.id)];
 const DAY = 86400;
 
 /** Same flow as hooks/useTx.ts. Returns the receipt, or throws the readable message. */
@@ -61,10 +67,19 @@ async function createEthDeal(amount = parseEther("0.1")) {
 }
 
 let anvilUp = false;
+let startBlock = 0n; // on a fork, only blocks after this are local (older logs would hit the remote RPC)
 beforeAll(async () => {
   anvilUp = await pub.getChainId().then(() => true, () => false);
+  if (anvilUp) startBlock = await pub.getBlockNumber();
   if (anvilUp && dep) anvilUp = (await pub.getCode({ address: dep.escrow })) !== undefined;
-});
+  if (anvilUp && FORK) {
+    // Let Anvil sign for the fresh addresses and give them test ETH.
+    for (const who of [buyer, seller, arbiter, stranger]) {
+      await pub.request({ method: "anvil_impersonateAccount" as never, params: [who] as never });
+      await pub.request({ method: "anvil_setBalance" as never, params: [who, "0x3635C9ADC5DEA00000"] as never }); // 1000 ETH
+    }
+  }
+}, 60_000);
 
 describe.runIf(process.env.ANVIL !== "0")("frontend logic against Anvil", () => {
   it("Anvil is running with the contracts deployed (run `anvil`, deploy, `npm run sync`)", () => {
@@ -87,7 +102,7 @@ describe.runIf(process.env.ANVIL !== "0")("frontend logic against Anvil", () => 
     expect(await pub.getBalance({ address: seller })).toBeGreaterThan(before);
 
     // History (components/DealHistory.tsx): events filtered by deal id.
-    const logs = await pub.getContractEvents({ address: dep.escrow, abi: escrowAbi, fromBlock: dep.deployBlock });
+    const logs = await pub.getContractEvents({ address: dep.escrow, abi: escrowAbi, fromBlock: FORK ? startBlock : dep.deployBlock });
     const names = logs.filter((l) => "id" in l.args && l.args.id === id).map((l) => l.eventName);
     expect(names).toEqual(["DealCreated", "DealAccepted", "DeliveryMarked", "DealReleased"]);
   });

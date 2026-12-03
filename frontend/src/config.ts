@@ -1,16 +1,19 @@
-import { createConfig, http } from "wagmi";
+import { createConfig, fallback, http } from "wagmi";
 import { foundry, sepolia } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
 
 // Anvil (chain id 31337) for local development, Sepolia for the public testnet.
-// Set VITE_SEPOLIA_RPC_URL in frontend/.env.local to use your own RPC (Alchemy/Infura);
-// otherwise viem's default public Sepolia RPC is used.
+// Sepolia reads go to public RPCs that allow eth_getLogs over the whole deal history
+// (Alchemy's free tier only allows 10 blocks, which would break the History panel).
+// VITE_SEPOLIA_RPC_URL in frontend/.env.local overrides this.
 export const config = createConfig({
   chains: [foundry, sepolia],
   connectors: [injected()], // MetaMask (or any browser wallet)
   transports: {
     [foundry.id]: http("http://127.0.0.1:8545"),
-    [sepolia.id]: http(import.meta.env.VITE_SEPOLIA_RPC_URL || undefined),
+    [sepolia.id]: import.meta.env.VITE_SEPOLIA_RPC_URL
+      ? http(import.meta.env.VITE_SEPOLIA_RPC_URL)
+      : fallback([http("https://ethereum-sepolia-rpc.publicnode.com"), http()]), // http() = viem's default
   },
 });
 

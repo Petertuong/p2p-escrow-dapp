@@ -170,7 +170,7 @@ Arbiter trust & Arbiter can only vote, only in a dispute, once & Vote tests \\
 \end{tabularx}
 \end{table}
 
-\textbf{Reentrancy.} The DAO attack showed how an external call made before a state update lets an attacker re-enter and withdraw repeatedly~\cite{atzei2017}. In \code{withdraw}, the balance is set to zero and the event is emitted \emph{before} the ETH is sent (Checks-Effects-Interactions), and the function is also \code{nonReentrant}. Because settlement only credits balances, no state transition makes an external call. In our test, a malicious buyer contract re-enters \code{withdraw} from its \code{receive} function. The nested call is blocked, so the whole withdrawal reverts and the escrow still holds every wei.
+\textbf{Reentrancy.} The DAO attack showed how an external call made before a state update lets an attacker re-enter and withdraw repeatedly~\cite{atzei2017}. In \code{withdraw}, the balance is set to zero and the event is emitted \emph{before} the ETH is sent (Checks-Effects-Interactions), and the function is also \code{nonReentrant}. Because settlement only credits balances, no state transition makes an external call. In our test, a malicious buyer contract re-enters \code{withdraw} from its \code{receive} function. The nested call is blocked, so the whole withdrawal reverts and the escrow still holds every wei. This matters even when the recipient looks like a normal account: since EIP-7702, an externally owned account can carry code. On Sepolia, the publicly known Anvil test accounts already carry a ``sweeper'' delegation that forwards any ETH they receive.
 
 \textbf{Overflow and underflow.} Since version 0.8, Solidity reverts on arithmetic overflow and underflow by default~\cite{solidity}, so no SafeMath library is needed. The narrow types used for packing are bounded by input checks: windows are limited to between 1 hour and 90 days, so \code{uint40(block.timestamp) + window} cannot overflow before the year 36812. Two fuzz tests run the full happy path with random amounts (up to $10^6$ ETH), and run the refund deadline with random windows and waiting times.
 
@@ -182,11 +182,11 @@ Arbiter trust & Arbiter can only vote, only in a dispute, once & Vote tests \\
 \begin{itemize}
 \item 45 Foundry tests (unit, deadline boundaries, 2 fuzz tests, the reentrancy attack and a fee-on-transfer token) give 100\% line and function coverage and 96.9\% branch coverage of \code{P2PEscrow}.
 \item A smoke script runs a happy path and a dispute path against a live Anvil node.
-\item The frontend has 8 unit tests for its rules and 10 integration tests that run against Anvil. These cover all 12 actions, the time locks (by moving the chain clock forward) and the decoding of error messages.
-\item A manual end-to-end checklist records the MetaMask runs locally and on Sepolia.
+\item The frontend has 8 unit tests for its rules and 10 integration tests that run against Anvil. These cover all 12 actions, the time locks (by moving the chain clock forward) and the decoding of error messages. The same 10 tests also pass against a fork of Sepolia, which exercises the \emph{deployed} bytecode.
+\item A manual end-to-end checklist records the MetaMask run on Anvil; the Sepolia flow is shown live in the demo.
 \end{itemize}
 
-\textbf{Gas.} Table~\ref{tab:gas} shows the effect of storage packing on the median gas per call. On Sepolia, \tbd{deployment gas and cost in ETH; per-action gas from the E2E run}.
+\textbf{Gas.} Table~\ref{tab:gas} shows the effect of storage packing on the median gas per call. Deploying the same bytecode used 2.41\,M gas in total on Anvil but 16.42\,M on Sepolia (\code{P2PEscrow}: 1.86\,M vs.\ 12.98\,M). The first write to a new storage slot (\code{setTokenAllowed}) used 47.8\,k vs.\ 129.8\,k. Sepolia runs the Glamsterdam upgrade, whose EIP-8037 raises the gas cost of creating new state~\cite{eip8037}. The gains from storage packing therefore matter more on such networks, because every saved slot is a saved state creation. At Sepolia's gas price of 34\,wei, the whole deployment cost about $5.6\times10^{-10}$\,ETH.
 
 \begin{table}[t]
 \caption{Median gas per call: unpacked vs.\ packed \code{Deal} struct}
@@ -206,7 +206,7 @@ Arbiter trust & Arbiter can only vote, only in a dispute, once & Vote tests \\
 \end{tabular}
 \end{table}
 
-\textbf{Deployment.} The contracts are deployed and verified on Sepolia at \tbd{P2PEscrow address} and \tbd{MockUSDC address}.
+\textbf{Deployment.} Both contracts are deployed on Sepolia, with \code{P2PEscrow} at \code{0x46E9\ldots7929} and \code{MockUSDC} at \code{0x37Cf\ldots c81E}. Their source is verified on Etherscan and Sourcify (exact match). During deployment we found that free RPC tiers limit \code{eth\_getLogs} to 10--100 blocks, so the frontend reads the deal history through a public RPC that allows the full range.
 
 % ─────────────────────────────────────────────
 \section{Limitations and Future Work}
@@ -220,7 +220,7 @@ Arbiter trust & Arbiter can only vote, only in a dispute, once & Vote tests \\
 \section{Conclusion}
 P2P Escrow shows that the core of escrow, neutral custody with enforceable rules, can be provided by a small, well-tested smart contract instead of a trusted company. Deadline exits rule out locked funds, the 2-of-3 vote limits the arbiter's power, and pull payments with Checks-Effects-Interactions defeat reentrancy. The trade-offs in cost, privacy and user experience are real but acceptable for medium- to high-value P2P trades.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{10}
 \bibitem{szabo1997} N.~Szabo, ``Formalizing and securing relationships on public networks,'' \emph{First Monday}, vol.~2, no.~9, 1997.
 \bibitem{wood2014} G.~Wood, ``Ethereum: A secure decentralised generalised transaction ledger,'' Ethereum Yellow Paper, 2014.
 \bibitem{eip1193} F.~Vogelsteller \emph{et al.}, ``EIP-1193: Ethereum provider JavaScript API,'' 2018.
@@ -228,6 +228,7 @@ P2P Escrow shows that the core of escrow, neutral custody with enforceable rules
 \bibitem{openzeppelin} OpenZeppelin, ``OpenZeppelin Contracts 5.x documentation,'' 2025. [Online]. Available: https://docs.openzeppelin.com/contracts/5.x
 \bibitem{wagmi} wevm, ``wagmi and viem documentation,'' 2025. [Online]. Available: https://wagmi.sh
 \bibitem{atzei2017} N.~Atzei, M.~Bartoletti, and T.~Cimoli, ``A survey of attacks on Ethereum smart contracts (SoK),'' in \emph{Proc. POST}, 2017, pp.~164--186.
+\bibitem{eip8037} ``EIP-8037: State creation gas cost increase,'' Ethereum Improvement Proposals. [Online]. Available: https://eips.ethereum.org/EIPS/eip-8037
 \bibitem{solidity} Solidity Team, ``Solidity v0.8.0 breaking changes: checked arithmetic,'' 2020. [Online]. Available: https://docs.soliditylang.org
 \end{thebibliography}
 
